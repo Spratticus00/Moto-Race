@@ -14,7 +14,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Titan+One&family=Nunito:wght@700;900&display=swap">
 <style>
 :root{color-scheme:light;--ink:#2b1836;--paper:#fff3df;--hot:#f0523d;--teal:#0d8f8a}
-*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+*{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;background:#f6a57e;color:var(--ink);font:700 16px/1.4 Nunito,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 canvas{position:fixed;inset:0;width:100%;height:100%}
 button{font:900 16px Nunito,system-ui,sans-serif;color:var(--ink);border:0;cursor:pointer;min-height:44px}
@@ -251,7 +251,11 @@ function step(r,inp){ // inp: gas, brake, lean (-1 back, 1 forward)
  // throttle lifts the nose, braking drops it, in the air and on the ground
  if(inp.gas&&!ring&&!(r.on&&(ln||inp.tilt)))al-=r.on==1&&r.sa>60?1.2:r.on?3:1.6;else if(inp.brake&&!r.on)al+=3;
  // tilt: in the air the bike sits at exactly the phone's angle
- if(!r.on&&inp.tilt){if(r.flipping)al=Math.max(-70,Math.min(70,(turn-w)*9*ch));else{const d=wrap(tA+(ring?r.slope:0)-ang(r)),c=11.5*ch;al=Math.max(-90,Math.min(90,d*c*c-w*2*c))}} // eases in, catches up, settles
+ if(r.on)r.pu=0;
+ if(!r.on&&inp.tilt){let v;if(r.flipping)v=(turn-w)*6*ch;else{const d=wrap(tA+(ring?r.slope:0)-ang(r)),c=11.5*ch;v=d*c*c-w*2*c}
+  // every turn starts gently, at takeoff or mid-air, and gathers strength over half a second; slowing down again is never held back, so it settles cleanly
+  const dir=Math.abs(v)<4?0:Math.sign(v);if(v*w<-.5||dir&&dir!==r.pd){r.pu=0;r.pd=dir}else r.pu=Math.max(0,Math.min(.5,(r.pu||0)+(dir?H:-2*H)));
+  const push=v*w<0?90:(7+31*(r.pu/.5)**1.4)*ch;al=Math.max(-push,Math.min(push,v))}
  else if(!r.on&&ln){const want=ln*(3+3.2*Math.min(1,r.hold/.45))*sp;al=Math.max(-110,Math.min(110,(want-w)*(w*ln<0?30:13)))}
  // sprung frame: soft travel with a bump stop
  for(const p of[A,B]){const dx=C.x-p.x,dy=C.y-p.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d,rv=(C.vx-p.vx)*ux+(C.vy-p.vy)*uy,q=44.5-d,f=Math.max(-9000,Math.min(9000,q*(q>0?680+q*55:900)-rv*(rv<0?24:44)))*H;C.vx+=ux*f;C.vy+=uy*f;p.vx-=ux*f;p.vy-=uy*f}
@@ -331,7 +335,7 @@ const starsOf=i=>save.best[i]?starsFor(i,save.best[i]):0,total=()=>LEVELS.reduce
 const starTxt=n=>'★'.repeat(n)+'☆'.repeat(3-n);
 
 // Raise this with every release. The home page shows it, and the installed app compares it with version.json online.
-const VERSION='1.26';
+const VERSION='1.27';
 let scr='home';
 function menu(){if(mode!='menu'){look=save.bike;scr='ride'}$('menu').dataset.s=scr;$('stop').hidden=true;$('allStars').textContent=total()+' of '+LEVELS.length*3+' ★';mode='menu';zoom=1.4;$('menu').hidden=false;$('hud').hidden=$('end').hidden=true;hush();
  const ws=LEVELS.reduce((a,l,i)=>a+(l.w==world?starsOf(i):0),0);
@@ -369,6 +373,9 @@ const KEY={ArrowUp:'gas',w:'gas',ArrowDown:'brk',s:'brk',ArrowLeft:'lb',a:'lb',A
 addEventListener('keydown',e=>{if(mode=='menu'||e.target.tagName=='INPUT')return;if(KEY[e.key]){held[KEY[e.key]]=1;sync();e.preventDefault()}if(e.key=='r')start(li);if(e.key=='Escape'){if(mode=='ride')$('pause').click();else if(mode=='pause')$('resume').click()}});
 addEventListener('keyup',e=>{if(KEY[e.key]){held[KEY[e.key]]=0;sync()}});
 addEventListener('visibilitychange',()=>{if(document.hidden&&mode=='ride')$('pause').click()});
+const typing=e=>e.target.closest&&e.target.closest('input');
+$('hud').addEventListener('touchstart',e=>{if(!e.target.closest('#top button'))e.preventDefault()},{passive:false});$('c').addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+for(const n of['selectstart','contextmenu','gesturestart','dblclick'])document.addEventListener(n,e=>{if(!typing(e))e.preventDefault()},{passive:false});
 addEventListener('blur',()=>{for(const k in held)held[k]=0;sync()});
 
 // Tilt: works in a phone browser that shares motion; the lean buttons stay whenever it doesn't.
