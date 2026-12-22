@@ -1,5 +1,5 @@
 // Offline support. Network first, so players get updates when online; the saved copy covers the rest.
-const CACHE = 'moto-race-v9';
+const CACHE = 'moto-race-v1.10';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 const FONTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
@@ -13,6 +13,7 @@ self.addEventListener('activate', e => e.waitUntil(
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
+  if (url.pathname.endsWith('/version.json')) return; // always checked online
   if (e.request.method !== 'GET' || (url.origin !== location.origin && !FONTS.includes(url.hostname))) return;
   e.respondWith(
     fetch(e.request).then(res => {
