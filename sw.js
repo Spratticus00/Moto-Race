@@ -1,5 +1,5 @@
 // Offline support. Network first, so players get updates when online; the saved copy covers the rest.
-const CACHE = 'moto-race-v1.15';
+const CACHE = 'moto-race-v1.16';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 const FONTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 

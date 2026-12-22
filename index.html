@@ -221,12 +221,15 @@ function step(r,inp){ // inp: gas, brake, lean (-1 back, 1 forward)
   // E is how far the bike is tipped from the track: minus is back, plus is forward. grav cancels the bike's own weight at that angle
   const E=wrap(ang(r)-r.slope),L=ring&&r.L.loops.find(l=>Math.hypot(cx-l.x,cy-l.y)<l.R),ge=L?Math.max(0,Math.cos(r.slope)+(cvx*cvx+cvy*cvy)/(L.R*G)):1;
   const grav=q=>Math.sign(q)*30*ge*Math.cos(Math.abs(q)+.7);let want,k=1,side=Math.abs(E)>.05?E:Math.sign(lean)*.01;
-  if(r.flipping||!inp.tilt){want=r.flipping?turn:Math.sign(ln)*Math.abs(ln)*(1.3+1.9*Math.min(1,r.hold/.6))*sp;r.lift=E;r.lv=w;if(Math.abs(E)<=.05)side=Math.sign(want)*.01}
+  // With the back wheel down, forward lean only lowers a raised front wheel. Landing or bouncing onto the front wheel
+  // alone (nose) gives control both ways, to balance it, save it or go over.
+  const nose=r.onB&&!r.onA&&E>.06,planted=lean>=0&&E>=-.03&&!nose;
+  if(planted){r.lift=null;want=w;k=0}
+  else if(r.flipping||!inp.tilt){want=r.flipping?turn:Math.sign(ln)*Math.abs(ln)*(1.3+1.9*Math.min(1,r.hold/.6))*sp;r.lift=E;r.lv=w;if(Math.abs(E)<=.05)side=Math.sign(want)*.01}
   else{ // small unsteady tilts are ignored in loops, so an uneven grip does not cost the run
-   const g0=L?Math.sign(tA)*Math.max(0,tM-.2):tA>0?Math.min(tM,Math.max(0,tM-.2)*2):tA, // a slight forward tilt keeps the back wheel driving; it matches the phone again from about 23 degrees
-    goal=g0+Math.sign(g0)*Math.min(.026,Math.abs(g0)*.4),c=13*ch;if(r.lift==null){r.lift=E;r.lv=0}
+   const g0=tA<0?-Math.max(0,tM-(L?.2:0)):nose?tA:0,goal=g0+Math.sign(g0)*Math.min(.026,Math.abs(g0)*.4),c=13*ch;if(r.lift==null){r.lift=E;r.lv=w}
    r.lv+=((goal-r.lift)*c*c-r.lv*2*c)*H;r.lift+=r.lv*H;want=Math.max(-7,Math.min(7,(r.lift-E)*15));k=Math.min(1,Math.max(Math.abs(r.lift),Math.abs(E)>.05?1:0)/.05)}
-  const rest=inp.tilt&&!r.flipping&&Math.abs(r.lift)<.02&&Math.abs(E)<.03;
+  const rest=planted||inp.tilt&&!r.flipping&&Math.abs(r.lift)<.02&&Math.abs(E)<.03;
   al=rest?0:Math.max(-220,Math.min(220,(want-w)*(inp.tilt?26:16)+grav(side)*k));cap=99}else r.lift=null;
  if(ln&&w*Math.sign(ln)>cap)al=r.on?0:-(w-Math.sign(ln)*cap)*5;if(!ln&&!r.on)al=-w*3.2;
  // throttle lifts the nose, braking drops it, in the air and on the ground
@@ -247,7 +250,7 @@ if(!r.on&&inp.tilt){if(r.flipping)al=Math.max(-70,Math.min(70,(turn-w)*9*ch));el
  else if(inp.brake){if(r.sa>20||r.sb>20){r.sa-=Math.sign(r.sa)*Math.min(Math.abs(r.sa),3200*H);r.sb-=Math.sign(r.sb)*Math.min(Math.abs(r.sb),3200*H)}else if(r.sa>back)r.sa-=900*H}
  else r.sa*=1-.25*H;
  const fr=(p,h,d,s)=>{if(!h)return s;const tx=-h.ny,ty=h.nx,vt=p.vx*tx+p.vy*ty,m=1.5*(b.grip||1)*d/H+2;const dv=Math.max(-m,Math.min(m,(s-vt)*.5));p.vx+=tx*dv;p.vy+=ty*dv;return s-dv};
- r.sa=fr(A,ca,da,r.sa);r.sb=fr(B,cb,db,r.sb);r.on=(ca?1:0)+(cb?1:0);if(ca&&cb)r.slope=ang(r); // both wheels down: the track angle is the line between them
+ r.sa=fr(A,ca,da,r.sa);r.sb=fr(B,cb,db,r.sb);r.on=(ca?1:0)+(cb?1:0);r.onA=!!ca;r.onB=!!cb;if(ca&&cb)r.slope=ang(r); // both wheels down: the track angle is the line between them
  else if(ca||cb){const h=ca||cb,o=r.L.loops.find(l=>Math.hypot(cx-l.x,cy-l.y)<l.R&&Math.hypot((ca?A:B).x-l.x,(ca?A:B).y-l.y)>l.R-R-6&&(h.ny>-.985||cy<l.y));
   r.slope=Math.atan2(h.nx,-h.ny)+(o?(ca?-1:1)*Math.asin(31/(o.R-R)):0)}r.ga+=r.sa/R*H;r.gb+=r.sb/R*H;
  for(const h of[ca,cb])if(h&&h.pl!=null&&r.fall[h.pl]==null)r.fall[h.pl]=r.t;
@@ -308,7 +311,7 @@ const starsOf=i=>save.best[i]?starsFor(i,save.best[i]):0,total=()=>LEVELS.reduce
 const starTxt=n=>'★'.repeat(n)+'☆'.repeat(3-n);
 
 // Raise this with every release. The home page shows it, and the installed app compares it with version.json online.
-const VERSION='1.15';
+const VERSION='1.16';
 let scr='home';
 function menu(){if(mode!='menu'){look=save.bike;scr='ride'}$('menu').dataset.s=scr;$('stop').hidden=true;$('allStars').textContent=total()+' of '+LEVELS.length*3+' ★';mode='menu';zoom=1.4;$('menu').hidden=false;$('hud').hidden=$('end').hidden=true;hush();
  const ws=LEVELS.reduce((a,l,i)=>a+(l.w==world?starsOf(i):0),0);
