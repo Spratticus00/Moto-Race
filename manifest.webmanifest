@@ -1,7 +1,7 @@
 {
   "name": "Moto Race",
   "short_name": "Moto Race",
-  "description": "A landscape motorbike stunt game with twelve tracks, twelve bikes and tilt steering.",
+  "description": "A landscape motorbike stunt game with 32 tracks, twelve bikes and tilt steering.",
   "id": "./",
   "start_url": "./",
   "scope": "./",
