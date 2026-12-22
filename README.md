@@ -1,6 +1,6 @@
 # Moto Race
 
-An original landscape motorbike stunt game for the browser: twelve tracks, six bikes, flips, loops, wheelies and a ghost of your best run. It installs as an app (PWA) and works offline after the first visit.
+An original landscape motorbike stunt game for the browser: twelve tracks, twelve bikes, flips, loops, wheelies and a ghost of your best run. It installs as an app (PWA) and works offline after the first visit.
 
 ## Controls
 
