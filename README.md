@@ -8,7 +8,7 @@ An original landscape motorbike stunt game for the browser: 32 tracks in eight w
 |---|---|---|
 | Gas / brake | Right and left buttons | Up / Down |
 | Lean | Lean buttons, or tilt steering | Left / Right |
-| Retry / menu | On-screen buttons | R / Esc |
+| Retry / pause | Buttons at the top right | R / Esc |
 
 Tilt steering needs HTTPS and motion access.
 

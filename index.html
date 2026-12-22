@@ -49,9 +49,28 @@ h1,h2{font-family:"Titan One",system-ui,sans-serif;font-weight:400;line-height:1
 #bikes button,#worlds button{flex:0 0 64px;font-size:18px}
 #stats{display:flex;gap:12px;margin-top:8px;font-size:13px}#stats span{flex:1}#stats i{display:block;height:9px;border-radius:5px;background:#e8d3b2;border:2px solid var(--ink);overflow:hidden}#stats b{display:block;height:100%}
 </style>
-<main id="menu">
-<header><h1>Moto Race</h1><button id="tilt">Turn on tilt steering</button><p id="tiltNote" role="status"></p><nav id="tools"><button data-p="feel">Handling</button><button data-p="maker">Track maker</button><button data-p="code">Enter code</button></nav></header>
-<section class="sheet"><div id="worlds"></div><div id="levels"></div><div id="bikes"></div><div id="stats"></div><p id="bikeInfo"></p></section>
+<style>
+#menu:not([hidden]){display:block}#menu{padding:0!important}#menu>section{display:none;position:absolute;inset:0;padding:14px 28px}
+#menu[data-s=home]>.home,#menu[data-s=set]>.set{display:flex}#menu[data-s=ride]>.ride,#menu[data-s=garage]>.garage{display:grid}
+.home{justify-content:space-between;align-items:center;gap:16px}.home h1{font-size:54px!important;color:#fff;-webkit-text-stroke:9px var(--ink);paint-order:stroke fill;align-self:flex-start}
+.home nav{display:grid;gap:9px;width:236px}.home nav button,.set button{background:var(--paper);border:3px solid var(--ink);border-radius:14px;box-shadow:0 4px 0 var(--ink);font-size:17px}
+.home nav .play{font:400 32px "Titan One",sans-serif;min-height:78px;background:var(--hot);color:#fff}
+#allStars{position:absolute;left:28px;bottom:14px;background:var(--ink);color:#ffe2a0;border-radius:99px;padding:5px 15px}
+.back{justify-self:start;background:var(--ink);color:#fff;border-radius:99px;padding:0 18px}
+.ride{grid-template-rows:auto 1fr;gap:10px;background:#2b183638}.ride #worlds{position:absolute;top:14px;left:150px;right:150px;color:#fff}.ride #worlds strong{font-size:26px;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill}.ride #worlds small{background:var(--ink);border-radius:99px;padding:2px 10px}.ride #worlds button{background:var(--paper);border:3px solid var(--ink)}
+.ride #levels{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-self:center;margin:0}.ride #levels button{display:grid;align-content:space-between;justify-items:start;height:186px;padding:12px;border:3px solid var(--ink);border-radius:18px;box-shadow:0 5px 0 var(--ink);font-size:17px;line-height:1.2;opacity:1}
+.ride #levels button:disabled{background:#cbbfc4;color:#5d4d66}.ride #levels b{font:400 46px/1 "Titan One",sans-serif;color:var(--hot)}.ride #levels button:disabled b{color:#8b7b91}.ride #levels .st{font-size:22px}
+.garage{grid-template-columns:minmax(0,1fr) minmax(0,380px);align-items:center}.garage .back{align-self:start}.garage .sheet{border:3px solid var(--ink)}
+.set{flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#2b183638}.set .back{position:absolute;left:28px;top:14px;border:0;box-shadow:none;background:var(--ink)}.set>button:not(.back){width:290px}.set>.back{border-radius:99px}.set #tilt{margin:0;background:var(--hot);color:#fff}
+.ic{width:52px;height:52px;padding:0!important;display:grid;place-items:center}.ic svg{width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round}
+#stop{position:fixed;inset:0;display:grid;place-items:center;background:#2b183677}#stop[hidden]{display:none}#stop .sheet{width:290px;display:grid;gap:8px;text-align:center}#stop button{border-radius:14px;background:#f3dfc0}#stop #resume{background:var(--hot);color:#fff}
+#bar{flex:1;height:12px;max-width:300px;margin:0 auto;border-radius:9px;border:3px solid var(--ink);background:#fff3df;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--hot)}#time{margin-right:0!important;min-width:92px;text-align:center}
+</style>
+<main id="menu" data-s="home">
+<section class="home"><h1>Moto<br>Race</h1><nav><button class="play" data-go="ride">Play</button><button data-go="garage">Garage</button><button data-p="maker">Track maker</button><button data-go="set">Settings</button></nav><span id="allStars"></span></section>
+<section class="ride"><button class="back" data-go="home">Back</button><div id="worlds"></div><div id="levels"></div></section>
+<section class="garage"><button class="back" data-go="home">Back</button><div class="sheet"><div id="bikes"></div><div id="stats"></div><p id="bikeInfo"></p></div></section>
+<section class="set"><button class="back" data-go="home">Back</button><button id="tilt">Turn on tilt steering</button><p id="tiltNote" role="status"></p><button data-p="feel">Handling</button><button data-p="code">Enter a code</button></section>
 </main>
 
 <style>
@@ -86,11 +105,12 @@ h1,h2{font-family:"Titan One",system-ui,sans-serif;font-weight:400;line-height:1
 </style>
 <div id="panel" hidden><div class="sheet" id="pbody"></div></div>
 <div id="hud" hidden>
-<div id="top"><span id="time">0.00</span><button id="snd">Sound on</button><button id="retry">Retry</button><button id="quit">Menu</button></div>
+<div id="top"><span id="time">0.00</span><div id="bar"><i></i></div><button id="retry" class="ic" aria-label="Retry"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 3v5h-5"/></svg></button><button id="pause" class="ic" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
 <div id="msg" role="status"></div>
 <div id="pads"><div><button id="lb">Lean<br>back</button><button id="lf">Lean<br>front</button></div><div><button id="brk">Brake</button><button id="gas">Gas</button></div></div>
 </div>
-<div id="end" hidden><div class="sheet"><h2 id="endT">Finished</h2><div id="stars" class="st"></div><p id="endP"></p><nav><button id="eMenu">Menu</button><button id="eRetry">Retry</button><button id="eShare">Challenge</button><button id="next">Next</button></nav></div></div>
+<div id="stop" hidden><div class="sheet"><h2>Paused</h2><button id="resume">Resume</button><button id="again">Retry</button><button id="snd">Sound on</button><button id="quit">Tracks</button></div></div>
+<div id="end" hidden><div class="sheet"><h2 id="endT">Finished</h2><div id="stars" class="st"></div><p id="endP"></p><nav><button id="eMenu">Tracks</button><button id="eRetry">Retry</button><button id="eShare">Challenge</button><button id="next">Next</button></nav></div></div>
 
 </div>
 <script id="sim">
@@ -265,10 +285,11 @@ const inp={gas:0,brake:0,lean:0},held={};
 const starsOf=i=>save.best[i]?starsFor(i,save.best[i]):0,total=()=>LEVELS.reduce((a,_,i)=>a+starsOf(i),0);
 const starTxt=n=>'★'.repeat(n)+'☆'.repeat(3-n);
 
-function menu(){if(mode!='menu')look=save.bike;mode='menu';zoom=1.4;$('menu').hidden=false;$('hud').hidden=$('end').hidden=true;hush();
+let scr='home';
+function menu(){if(mode!='menu'){look=save.bike;scr='ride'}$('menu').dataset.s=scr;$('stop').hidden=true;$('allStars').textContent=total()+' of '+LEVELS.length*3+' ★';mode='menu';zoom=1.4;$('menu').hidden=false;$('hud').hidden=$('end').hidden=true;hush();
  const ws=LEVELS.reduce((a,l,i)=>a+(l.w==world?starsOf(i):0),0);
  $('worlds').innerHTML=`<button data-d="-1" aria-label="Previous world">◀</button><span><strong>${WORLD[world].n}</strong><small>World ${world+1} of ${WORLD.length} · ${ws}/12 ★</small></span><button data-d="1" aria-label="Next world">▶</button>`;
- $('levels').innerHTML=LEVELS.map((l,i)=>l.w!=world?'':`<button data-l="${i}" ${i%4&&!save.best[i-1]?'disabled':''}>${l.n}<small>${i%4&&!save.best[i-1]?'Finish the one before':save.best[i]?`<span class="st">${starTxt(starsOf(i))}</span> ${save.best[i].toFixed(2)}s`:'Ready to ride'}</small></button>`).join('');
+ $('levels').innerHTML=LEVELS.map((l,i)=>{if(l.w!=world)return'';const no=i%4&&!save.best[i-1];return`<button data-l="${i}" ${no?'disabled':''}><b>${i%4+1}</b><span>${l.n}</span><small>${no?'Finish track '+i%4+' first':`<span class="st">${starTxt(starsOf(i))}</span><br>${save.best[i]?save.best[i].toFixed(2)+'s':'Not raced yet'}`}</small></button>`}).join('');
  const T=total(),lock=!open(BIKES[look]),b=BIKES[look];
  const at=ORDER.indexOf(look);$('bikes').innerHTML=`<button data-d="-1" aria-label="Previous bike">◀</button><span><strong>${b.n}</strong><small>${lock?`${b.need} ★ or ${b.feat[2]} (${tally(b.feat[0])}/${b.feat[1]})`:look==save.bike?'Your bike':''} · ${at+1} of 12</small></span><button data-d="1" aria-label="Next bike">▶</button>`;
  $('bikeInfo').innerHTML=`${b.d} You have ${T} of ${LEVELS.length*3} stars.`;
@@ -278,7 +299,7 @@ $('worlds').onclick=e=>{const b=e.target.closest('button');if(b){world=(world+ +
 $('bikes').onclick=e=>{const b=e.target.closest('button');if(b){look=ORDER[(ORDER.indexOf(look)+ +b.dataset.d+12)%12];if(open(BIKES[look])){save.bike=look;store()}menu()}};
 $('levels').onclick=e=>{const b=e.target.closest('button');if(b){if(save.tilt&&!tiltLive)tiltOn();start(+b.dataset.l)}};
 function start(i){const T=i<0?custom:LEVELS[i];li=i;world=T.w;L=build(T.t);ride=newRide(L,tuned(BIKES[save.bike],save.tune));mode='ride';rec=[];parts=[];acc=0;deadT=0;cam={x:ride.C.x+120,y:-60};
- $('menu').hidden=$('end').hidden=true;$('hud').hidden=false;going=false;say((rival&&rival.li==i?'Beat '+rival.t.toFixed(2)+'s!':T.n)+' Press gas to go');wake()}
+ $('menu').hidden=$('end').hidden=$('stop').hidden=true;$('hud').hidden=false;going=false;say((rival&&rival.li==i?'Beat '+rival.t.toFixed(2)+'s!':T.n)+' Press gas to go');wake()}
 let msgT=0;function say(t){$('msg').textContent=t;msgT=1.3}
 function finish(){const had=BIKES.map(open);save.n.done++;save.n.flips+=ride.flips;mode='end';hush();const t=score(ride);$('eShare').hidden=li<0;$('eShare').textContent='Challenge';
  if(li<0){store();$('endT').textContent=custom.n;$('stars').textContent='';$('endP').textContent=t.toFixed(2)+'s on your track.';$('next').hidden=true;$('end').hidden=false;tone(520,.12);return}
@@ -290,14 +311,16 @@ function finish(){const had=BIKES.map(open);save.n.done++;save.n.flips+=ride.fli
  if(won.length)$('endP').textContent+=' New bike: '+won.join(', ')+'!';
  if(rival&&rival.li==li){const d=rival.t-t;$('endT').textContent=d>0?'Challenge won':'Not this time';$('endP').textContent+=` You were ${Math.abs(d).toFixed(2)}s ${d>0?'ahead':'behind'}.`}
  $('next').hidden=li==LEVELS.length-1;$('end').hidden=false;tone(520,.12);setTimeout(()=>tone(780,.25),130)}
-$('retry').onclick=$('eRetry').onclick=()=>start(li);$('quit').onclick=$('eMenu').onclick=menu;$('next').onclick=()=>start(li+1);
+$('pause').onclick=()=>{if(mode=='ride'){mode='pause';hush();$('stop').hidden=false}};$('resume').onclick=()=>{mode='ride';$('stop').hidden=true};
+$('again').onclick=$('retry').onclick=$('eRetry').onclick=()=>start(li);$('quit').onclick=$('eMenu').onclick=menu;$('next').onclick=()=>start(li+1);
 
 const sync=()=>{inp.gas=held.gas;inp.brake=held.brk;if(!tiltLive||held.lf||held.lb){inp.tilt=0;inp.lean=(held.lf?1:0)-(held.lb?1:0);inp.air=.55}};
 for(const id of['gas','brk','lb','lf']){const e=$(id),set=v=>{held[id]=v;e.classList.toggle('on',!!v);sync()};
  e.onpointerdown=ev=>{ev.preventDefault();try{e.setPointerCapture(ev.pointerId)}catch(x){}set(1);wake()};e.onpointerup=e.onpointercancel=e.onlostpointercapture=()=>set(0);e.oncontextmenu=ev=>ev.preventDefault()}
 const KEY={ArrowUp:'gas',w:'gas',ArrowDown:'brk',s:'brk',ArrowLeft:'lb',a:'lb',ArrowRight:'lf',d:'lf'};
-addEventListener('keydown',e=>{if(mode=='menu'||e.target.tagName=='INPUT')return;if(KEY[e.key]){held[KEY[e.key]]=1;sync();e.preventDefault()}if(e.key=='r')start(li);if(e.key=='Escape')menu()});
+addEventListener('keydown',e=>{if(mode=='menu'||e.target.tagName=='INPUT')return;if(KEY[e.key]){held[KEY[e.key]]=1;sync();e.preventDefault()}if(e.key=='r')start(li);if(e.key=='Escape'){if(mode=='ride')$('pause').click();else if(mode=='pause')$('resume').click()}});
 addEventListener('keyup',e=>{if(KEY[e.key]){held[KEY[e.key]]=0;sync()}});
+addEventListener('visibilitychange',()=>{if(document.hidden&&mode=='ride')$('pause').click()});
 addEventListener('blur',()=>{for(const k in held)held[k]=0;sync()});
 
 // Tilt: works in a phone browser that shares motion; the lean buttons stay whenever it doesn't.
@@ -556,12 +579,12 @@ function rider(ax,ay,bx,by,ga,gb,b,lean,ghost,sag=0){const a=Math.atan2(by-ay,bx
 
 const sagOf=r=>{const a=ang(r),h=(r.C.x-(r.A.x+r.B.x)/2)*Math.sin(a)-(r.C.y-(r.A.y+r.B.y)/2)*Math.cos(a);return Math.max(-3,Math.min(9,(31-h)*.8))};
 let zoom=1;
-function draw(){backdrop(world);g.save();const cyy=mode=='menu'?.84:.6;g.translate(W*(mode=='menu'?.4:.5),Hh*cyy);g.scale(sc*zoom,sc*zoom);g.translate(-cam.x,-cam.y);ground(world);
+function draw(){backdrop(world);g.save();const cyy=mode=='menu'?.84:.6;g.translate(W*(mode=='menu'?(scr=='garage'?.3:.46):.5),Hh*cyy);g.scale(sc*zoom,sc*zoom);g.translate(-cam.x,-cam.y);ground(world);
  const gh=save.ghost[li];if(mode=='ride'&&gh){const q=gh[Math.min(gh.length-1,Math.floor(ride.t*30))];if(q)rider(q[0],q[1],q[2],q[3],q[0]/R,q[2]/R,BIKES[save.bike],0,true)}
  if(mode=='ride'&&rival&&rival.li==li){const q=rival.rec[Math.min(rival.rec.length-1,Math.floor(ride.t*30))];rider(q[0],q[1],q[2],q[3],q[0]/R,q[2]/R,BIKES[rival.bike],0,true)}
  for(const p of parts){g.globalAlpha=Math.max(0,p.l);disc(p.x,p.y,p.r,p.c)}g.globalAlpha=1;
- rider(ride.A.x,ride.A.y,ride.B.x,ride.B.y,ride.ga,ride.gb,ride.b,mode=='ride'?ride.le:0,false,sagOf(ride));g.restore();
- if(mode!='menu'){const p=Math.max(0,Math.min(1,ride.C.x/L.finish));g.fillStyle='#2b183655';g.fillRect(0,0,W,6);g.fillStyle='#f0523d';g.fillRect(0,0,W*p,6)}}
+ if(mode!='menu'||scr=='home'||scr=='garage')rider(ride.A.x,ride.A.y,ride.B.x,ride.B.y,ride.ga,ride.gb,ride.b,mode=='ride'?ride.le:0,false,sagOf(ride));g.restore();
+ if(mode!='menu')$('bar').firstChild.style.width=Math.max(0,Math.min(100,ride.C.x/L.finish*100))+'%'}
 function puff(x,y,c,n){for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-.6)*160,vy:-Math.random()*150,r:2+Math.random()*4,l:.8,c})}
 function frame(now){const dt=Math.min(.05,(now-prev)/1000||0);prev=now;
  if(mode=='ride'){
@@ -601,7 +624,8 @@ function open2(raw){const c=raw.trim().split('#').pop(),q=c.split('~');
   const out=[];for(let i=0;i<K.length-1;i++)for(let j=0;j<3;j++){const u=j/3,A=K[i],B=K[i+1],x=A[0]+(B[0]-A[0])*u,y=A[1]+(B[1]-A[1])*u,d=Math.atan2(Math.sin(B[2]-A[2]),Math.cos(B[2]-A[2])),h=A[2]+d*u;out.push([x,y,x+62*Math.cos(h),y+62*Math.sin(h)])}
   const n=idle(out);rival={li:l,bike:k,t:Math.max(1,t-n/30),rec:out.slice(n)};$('panel').hidden=true;start(l);return true}
  return false}
-$('tools').onclick=e=>{const p=e.target.dataset.p;if(p=='feel')feel();if(p=='maker')maker();if(p=='code')codes()};
+$('menu').addEventListener('click',e=>{const q=e.target.closest('[data-go]');if(q){scr=q.dataset.go;look=save.bike;menu()}});
+$('menu').addEventListener('click',e=>{const p=e.target.dataset.p;if(p=='feel')feel();if(p=='maker')maker();if(p=='code')codes()});
 $('eShare').onclick=e=>copy(e.target,link(pack()));
 $('pbody').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.t){const q=FEEL.find(v=>v[0]==d.t);save.tune[d.t]=Math.round(Math.max(q[2],Math.min(q[3],save.tune[d.t]+ +d.d))*100)/100;store();return feel()}
