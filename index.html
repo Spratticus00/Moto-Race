@@ -257,7 +257,7 @@ const tally=k=>k=='three'?LEVELS.filter((_,i)=>starsOf(i)==3).length:save.n[k];
 const open=b=>!b.need||total()>=b.need||tally(b.feat[0])>=b.feat[1];
 const store=()=>{try{localStorage.setItem('newt2',JSON.stringify(save))}catch(e){}};
 const ORDER=BIKES.map((_,i)=>i).sort((a,b)=>BIKES[a].need-BIKES[b].need);
-let look=save.bike,custom=null,rival=null,world=0,li=0,L=build(LEVELS[0].t),ride=newRide(L,tuned(BIKES[save.bike],save.tune)),mode='menu',cam={x:200,y:-60},rec=[],parts=[],flash=0,W=0,Hh=0,sc=1,acc=0,prev=0,deadT=0;
+let look=save.bike,going=false,custom=null,rival=null,world=0,li=0,L=build(LEVELS[0].t),ride=newRide(L,tuned(BIKES[save.bike],save.tune)),mode='menu',cam={x:200,y:-60},rec=[],parts=[],flash=0,W=0,Hh=0,sc=1,acc=0,prev=0,deadT=0;
 const inp={gas:0,brake:0,lean:0},held={};
 const starsOf=i=>save.best[i]?starsFor(i,save.best[i]):0,total=()=>LEVELS.reduce((a,_,i)=>a+starsOf(i),0);
 const starTxt=n=>'★'.repeat(n)+'☆'.repeat(3-n);
@@ -275,7 +275,7 @@ $('worlds').onclick=e=>{const b=e.target.closest('button');if(b){world=(world+ +
 $('bikes').onclick=e=>{const b=e.target.closest('button');if(b){look=ORDER[(ORDER.indexOf(look)+ +b.dataset.d+12)%12];if(open(BIKES[look])){save.bike=look;store()}menu()}};
 $('levels').onclick=e=>{const b=e.target.closest('button');if(b){if(save.tilt&&!tiltLive)tiltOn();start(+b.dataset.l)}};
 function start(i){const T=i<0?custom:LEVELS[i];li=i;world=T.w;L=build(T.t);ride=newRide(L,tuned(BIKES[save.bike],save.tune));mode='ride';rec=[];parts=[];acc=0;deadT=0;cam={x:ride.C.x+120,y:-60};
- $('menu').hidden=$('end').hidden=true;$('hud').hidden=false;say(rival&&rival.li==i?'Beat '+rival.t.toFixed(2)+'s!':T.n);wake()}
+ $('menu').hidden=$('end').hidden=true;$('hud').hidden=false;going=false;say((rival&&rival.li==i?'Beat '+rival.t.toFixed(2)+'s!':T.n)+' Press gas to go');wake()}
 let msgT=0;function say(t){$('msg').textContent=t;msgT=1.3}
 function finish(){const had=BIKES.map(open);save.n.done++;save.n.flips+=ride.flips;mode='end';hush();const t=score(ride);$('eShare').hidden=li<0;$('eShare').textContent='Challenge';
  if(li<0){store();$('endT').textContent=custom.n;$('stars').textContent='';$('endP').textContent=t.toFixed(2)+'s on your track.';$('next').hidden=true;$('end').hidden=false;tone(520,.12);return}
@@ -561,7 +561,11 @@ function draw(){backdrop(world);g.save();const cyy=mode=='menu'?.84:.6;g.transla
  if(mode!='menu'){const p=Math.max(0,Math.min(1,ride.C.x/L.finish));g.fillStyle='#2b183655';g.fillRect(0,0,W,6);g.fillStyle='#f0523d';g.fillRect(0,0,W*p,6)}}
 function puff(x,y,c,n){for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-.6)*160,vy:-Math.random()*150,r:2+Math.random()*4,l:.8,c})}
 function frame(now){const dt=Math.min(.05,(now-prev)/1000||0);prev=now;
- if(mode=='ride'){acc+=dt;while(acc>=H){acc-=H;step(ride,inp);if(ride.zip){ride.zip=0;if(Math.random()<.12)puff(ride.A.x-10,ride.A.y+8,'#ffd35c',1)}if(ride.puff){ride.puff=0;say('Turbo!');tone(900,.3);puff(ride.A.x,ride.A.y-20,'#ffffff',16)}if(ride.saved){ride.saved=0;say('Bounce back!');tone(300,.25);puff(ride.C.x,ride.C.y,'#ffd035',16)}if(ride.ev){say(ride.ev>1?ride.ev+' flips!':'Flip!');tone(660,.2)}else if(ride.smooth){save.n.smooth++;say('Smooth!');tone(440,.12);puff(ride.A.x,ride.A.y+R,WORLD[world].lip,8)}
+ if(mode=='ride'){
+  // nothing moves, and no clock or ghost runs, until the rider presses a control (tilting alone does not count)
+  if(!going&&(held.gas||held.brk||held.lb||held.lf)){going=true;acc=0;msgT=.8}
+  if(going)acc+=dt;else msgT=1.3;
+  while(acc>=H){acc-=H;step(ride,inp);if(ride.zip){ride.zip=0;if(Math.random()<.12)puff(ride.A.x-10,ride.A.y+8,'#ffd35c',1)}if(ride.puff){ride.puff=0;say('Turbo!');tone(900,.3);puff(ride.A.x,ride.A.y-20,'#ffffff',16)}if(ride.saved){ride.saved=0;say('Bounce back!');tone(300,.25);puff(ride.C.x,ride.C.y,'#ffd035',16)}if(ride.ev){say(ride.ev>1?ride.ev+' flips!':'Flip!');tone(660,.2)}else if(ride.smooth){save.n.smooth++;say('Smooth!');tone(440,.12);puff(ride.A.x,ride.A.y+R,WORLD[world].lip,8)}
    if(!ride.dead&&rec.length<=ride.t*30)rec.push([ride.A.x,ride.A.y,ride.B.x,ride.B.y].map(v=>Math.round(v*10)/10));if(ride.dead||ride.done)break}
   if(ride.on&&inp.gas&&Math.random()<.4)puff(ride.A.x-8,ride.A.y+R,WORLD[world].lip,1);
   if(ride.done)finish();else if(ride.dead){if(!deadT){save.n.crash++;store();puff(ride.C.x,ride.C.y,'#f0523d',22);say('Splat!');tone(120,.3);hush()}deadT+=dt;if(deadT>.5)start(li)}
