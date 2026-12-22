@@ -201,6 +201,8 @@ function hit(r,x,y,rad){let best=null;for(const s of r.L.seg){
  return best}
 function ang(r){return Math.atan2(r.B.y-r.A.y,r.B.x-r.A.x)}
 function headOf(r){const a=ang(r),mx=(r.A.x+r.B.x)/2,my=(r.A.y+r.B.y)/2;return[mx+2*Math.cos(a)+56*Math.sin(a),my+2*Math.sin(a)-56*Math.cos(a)]}
+// true when a point is inside solid ground, such as the wall on the far side of a gap
+function buried(L,x,y){for(const l of L.lines){if(x<l[0][0]||x>l[l.length-1][0])continue;for(let i=1;i<l.length;i++)if(l[i][0]>=x){const a=l[i-1],c=l[i];return y>a[1]+(c[1]-a[1])*(x-a[0])/((c[0]-a[0])||1)}}return false}
 function rod(p,q,len,k){const dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy)||1,f=(d-len)/d*.5*k;p.x+=dx*f;p.y+=dy*f;q.x-=dx*f;q.y-=dy*f}
 function step(r,inp){ // inp: gas, brake, lean (-1 back, 1 forward)
  if(r.done||r.dead)return;const{A,B,C,b}=r,P=[A,B,C];r.t+=H;
@@ -209,24 +211,29 @@ function step(r,inp){ // inp: gas, brake, lean (-1 back, 1 forward)
  const w=Lm/I;if(inp.tilt)r.le+=(inp.lean-r.le)*H*45;else r.le+=(inp.lean-r.le)*H*(inp.air<1?9:24);const ln=Math.abs(r.le)<(inp.tilt?.004:.02)?0:r.le;
  const mul=inp.air||1,ring=r.L.loops.some(l=>Math.hypot(cx-l.x,cy-l.y)<l.R);
  let al=ln*b.lean*(r.on?.8:mul),cap=6.2*Math.abs(ln)*(r.on?1:Math.min(1.15,mul*1.05));
- // leaning back on the ground: the amount of lean sets how high the front wheel goes, and it rises gradually
- // tilt sets that height directly: the bike's angle above the track is the phone's angle. z is -1 for back, 1 for forward
- const lean=inp.tilt?inp.ang:ln;
- if(r.on&&!ring&&lean&&(lean<0||inp.tilt)){const z=Math.sign(lean),up=ang(r)-r.slope,e=Math.atan2(Math.sin(up),Math.cos(up))*z,u=Math.max(0,(Math.abs(ln)-.03)/.97),goal=inp.tilt?Math.min(1.3,Math.abs(lean)+Math.min(.026,Math.abs(lean)*.4)):Math.pow(u,1.6)*.98,k=inp.tilt?15:7,v=inp.tilt?6:2.2;
-  if(r.lift==null||r.side!=z){r.lift=Math.max(0,Math.min(1.3,e));r.side=z;r.lv=0}
-  if(inp.tilt){const c=13*(inp.chase||1);r.lv=(r.lv||0)+((goal-r.lift)*c*c-(r.lv||0)*2*c)*H;r.lift=Math.max(0,r.lift+r.lv*H)}
-  else r.lift+=Math.max(-2.4*H,Math.min((.6+1.5*u)*H,goal-r.lift));
-  al=r.lift<.02&&e<.03?0:z*Math.max(-110,Math.min(130,(Math.max(-v,Math.min(v,(r.lift-e)*k))-w*z)*(inp.tilt?26:16)+30*Math.cos(e+.7)*Math.min(1,r.lift/.05)));cap=99}else r.lift=null;
+ // The rider has full control everywhere: nothing stops the bike going right over, on the ground, in the air or in a loop.
+ // Up to the flip angle the bike chases the phone; past it, the bike keeps turning, faster with more tilt.
+ const wrap=v=>Math.atan2(Math.sin(v),Math.cos(v)),tA=inp.tilt?wrap(inp.ang):0,tM=Math.abs(tA),th=inp.flip||.611,ch=inp.chase||1,sp=Math.sqrt(b.lean/19);
+ r.flipping=!!inp.tilt&&tM>(r.flipping?th-.087:th);
+ const turn=Math.sign(tA)*Math.min(9.5,2.6+Math.max(0,tM-th)*11)*sp,lean=inp.tilt?tA:ln;
+ if(!inp.tilt&&ln){r.hold=Math.sign(ln)==r.dir?(r.hold||0)+H:0;r.dir=Math.sign(ln)}else if(!inp.tilt)r.hold=0;
+ if(r.on&&(lean||inp.tilt)){
+  // E is how far the bike is tipped from the track: minus is back, plus is forward. grav cancels the bike's own weight at that angle
+  const E=wrap(ang(r)-r.slope),L=ring&&r.L.loops.find(l=>Math.hypot(cx-l.x,cy-l.y)<l.R),ge=L?Math.max(0,Math.cos(r.slope)+(cvx*cvx+cvy*cvy)/(L.R*G)):1;
+  const grav=q=>Math.sign(q)*30*ge*Math.cos(Math.abs(q)+.7);let want,k=1,side=Math.abs(E)>.05?E:Math.sign(lean)*.01;
+  if(r.flipping||!inp.tilt){want=r.flipping?turn:Math.sign(ln)*Math.abs(ln)*(1.3+1.9*Math.min(1,r.hold/.6))*sp;r.lift=E;r.lv=w;if(Math.abs(E)<=.05)side=Math.sign(want)*.01}
+  else{ // small unsteady tilts are ignored in loops, so an uneven grip does not cost the run
+   const g0=L?Math.sign(tA)*Math.max(0,tM-.2):tA>0?Math.min(tM,Math.max(0,tM-.2)*2):tA, // a slight forward tilt keeps the back wheel driving; it matches the phone again from about 23 degrees
+    goal=g0+Math.sign(g0)*Math.min(.026,Math.abs(g0)*.4),c=13*ch;if(r.lift==null){r.lift=E;r.lv=0}
+   r.lv+=((goal-r.lift)*c*c-r.lv*2*c)*H;r.lift+=r.lv*H;want=Math.max(-7,Math.min(7,(r.lift-E)*15));k=Math.min(1,Math.max(Math.abs(r.lift),Math.abs(E)>.05?1:0)/.05)}
+  const rest=inp.tilt&&!r.flipping&&Math.abs(r.lift)<.02&&Math.abs(E)<.03;
+  al=rest?0:Math.max(-220,Math.min(220,(want-w)*(inp.tilt?26:16)+grav(side)*k));cap=99}else r.lift=null;
  if(ln&&w*Math.sign(ln)>cap)al=r.on?0:-(w-Math.sign(ln)*cap)*5;if(!ln&&!r.on)al=-w*3.2;
  // throttle lifts the nose, braking drops it, in the air and on the ground
- if(inp.gas&&!ring&&!(r.on&&(ln<0||inp.tilt)))al-=r.on==1&&r.sa>60?1.2:r.on?3:1.6;else if(inp.brake&&!r.on)al+=3;
+ if(inp.gas&&!ring&&!(r.on&&(ln||inp.tilt)))al-=r.on==1&&r.sa>60?1.2:r.on?3:1.6;else if(inp.brake&&!r.on)al+=3;
  // tilt: in the air the bike sits at exactly the phone's angle
-if(!r.on&&inp.tilt&&ring)al=0;
- else if(!r.on&&inp.tilt&&(()=>{ // past the flip angle the bike keeps turning; more tilt, faster flip. It lets go 5 degrees below where it began
-  const m=Math.abs(inp.ang),th=inp.flip||.611;r.flipping=m>(r.flipping?th-.087:th)&&m<2.6;return r.flipping})()){
-  const m=Math.abs(inp.ang),want=Math.sign(inp.ang)*Math.min(9.5,2.6+Math.max(0,m-(inp.flip||.611))*11)*Math.sqrt(b.lean/19);al=Math.max(-70,Math.min(70,(want-w)*9*(inp.chase||1)))}
- else if(!r.on&&inp.tilt){const q=inp.ang-ang(r),d=Math.atan2(Math.sin(q),Math.cos(q));c=11.5*(inp.chase||1);al=Math.max(-90,Math.min(90,d*c*c-w*2*c))} // eases in, catches up, settles without wobble
- else if(!r.on&&ln){r.hold=Math.sign(ln)==r.dir?(r.hold||0)+H:0;r.dir=Math.sign(ln);const sp=Math.sqrt(b.lean/19),want=ln*(3+3.2*Math.min(1,r.hold/.45))*sp;al=Math.max(-110,Math.min(110,(want-w)*(w*ln<0?30:13)))}else r.hold=0;
+if(!r.on&&inp.tilt){if(r.flipping)al=Math.max(-70,Math.min(70,(turn-w)*9*ch));else{const d=wrap(tA+(ring?r.slope:0)-ang(r)),c=11.5*ch;al=Math.max(-90,Math.min(90,d*c*c-w*2*c))}} // eases in, catches up, settles
+ else if(!r.on&&ln){const want=ln*(3+3.2*Math.min(1,r.hold/.45))*sp;al=Math.max(-110,Math.min(110,(want-w)*(w*ln<0?30:13)))}
  // sprung frame: soft travel with a bump stop
  for(const p of[A,B]){const dx=C.x-p.x,dy=C.y-p.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d,rv=(C.vx-p.vx)*ux+(C.vy-p.vy)*uy,f=Math.max(-9000,Math.min(9000,-(d-44.5)*900-rv*26))*H;C.vx+=ux*f;C.vy+=uy*f;p.vx-=ux*f;p.vy-=uy*f}
  for(const p of P){const x=p.x-cx,y=p.y-cy;p.vx-=y*al*H;p.vy+=x*al*H+G*(b.gm||1)*(b.glide&&inp.gas&&!r.on&&p.vy>-120?b.glide:1)*H;p.px=p.x;p.py=p.y;p.x+=p.vx*H;p.y+=p.vy*H}
@@ -240,7 +247,9 @@ if(!r.on&&inp.tilt&&ring)al=0;
  else if(inp.brake){if(r.sa>20||r.sb>20){r.sa-=Math.sign(r.sa)*Math.min(Math.abs(r.sa),3200*H);r.sb-=Math.sign(r.sb)*Math.min(Math.abs(r.sb),3200*H)}else if(r.sa>back)r.sa-=900*H}
  else r.sa*=1-.25*H;
  const fr=(p,h,d,s)=>{if(!h)return s;const tx=-h.ny,ty=h.nx,vt=p.vx*tx+p.vy*ty,m=1.5*(b.grip||1)*d/H+2;const dv=Math.max(-m,Math.min(m,(s-vt)*.5));p.vx+=tx*dv;p.vy+=ty*dv;return s-dv};
- r.sa=fr(A,ca,da,r.sa);r.sb=fr(B,cb,db,r.sb);r.on=(ca?1:0)+(cb?1:0);if(ca||cb){const h=ca||cb;r.slope=Math.atan2(h.nx,-h.ny)}r.ga+=r.sa/R*H;r.gb+=r.sb/R*H;
+ r.sa=fr(A,ca,da,r.sa);r.sb=fr(B,cb,db,r.sb);r.on=(ca?1:0)+(cb?1:0);if(ca&&cb)r.slope=ang(r); // both wheels down: the track angle is the line between them
+ else if(ca||cb){const h=ca||cb,o=r.L.loops.find(l=>Math.hypot(cx-l.x,cy-l.y)<l.R&&Math.hypot((ca?A:B).x-l.x,(ca?A:B).y-l.y)>l.R-R-6&&(h.ny>-.985||cy<l.y));
+  r.slope=Math.atan2(h.nx,-h.ny)+(o?(ca?-1:1)*Math.asin(31/(o.R-R)):0)}r.ga+=r.sa/R*H;r.gb+=r.sb/R*H;
  for(const h of[ca,cb])if(h&&h.pl!=null&&r.fall[h.pl]==null)r.fall[h.pl]=r.t;
  const push=a=>{const q=ang(r),c=Math.cos(q)*a*H,z=Math.sin(q)*a*H;for(const p of P){p.vx+=c;p.vy+=z}r.sa+=a*H;r.sb+=a*H},flat=r.on&&!ring&&Math.abs(r.slope)<1.2;
  if(b.steam){if(r.burst>0){r.burst-=H;push(650)}else if(inp.gas&&r.on&&(r.steam=(r.steam||0)+H)>2.4){r.steam=0;r.burst=.55;r.puff=1}}
@@ -258,11 +267,11 @@ if(!r.on&&inp.tilt&&ring)al=0;
  if(r.on||inLoop){if(r.on){const f=Math.floor((Math.abs(r.spin)+.9)/(2*Math.PI));if(f){r.flips+=f;r.ev=f;if(b.toast){r.pop=.9;for(const p of P){p.vx*=1.16;p.vy*=1.16}r.sa*=1.16}}}r.spin=0}else r.spin+=d;
  const[hx,hy]=headOf(r);if(r.safe>0)r.safe-=H;
  if(cy>r.L.maxY+500)r.dead=true;
- else if(!(r.safe>0)&&hit(r,hx,hy,b.soft?3:7)){if(b.shield&&!r.used){ // set the bike back on its wheels and hop
+ else if(!(r.safe>0)&&(hit(r,hx,hy,b.soft?3:7)||buried(r.L,hx,hy))){if(b.shield&&!r.used){ // set the bike back on its wheels and hop
    r.used=1;r.safe=.7;r.saved=1;const t=r.slope||0,c=Math.cos(t),q=Math.sin(t),X=cx+q*34,Y=cy-c*34;
    [[A,-31,10],[B,31,10],[C,0,-22]].forEach(([p,u,v])=>{p.x=X+u*c-v*q;p.y=Y+u*q+v*c;p.vx=Math.max(180,cvx*.7);p.vy=-170});r.spin=0;r.last=t}
   else r.dead=true}
- if(cx>r.L.finish)r.done=true;
+ if(hx>r.L.finish&&!r.dead)r.done=true; // the head crossing the line finishes the run
 }
 const tuned=(b,t)=>({...b,top:b.top*t.speed,acc:b.acc*t.speed,lean:b.lean*t.spin*t.spin,gm:t.grav});
 const score=r=>Math.max(0,r.t-r.flips*(r.b.flip||.5));
@@ -299,7 +308,7 @@ const starsOf=i=>save.best[i]?starsFor(i,save.best[i]):0,total=()=>LEVELS.reduce
 const starTxt=n=>'★'.repeat(n)+'☆'.repeat(3-n);
 
 // Raise this with every release. The home page shows it, and the installed app compares it with version.json online.
-const VERSION='1.14';
+const VERSION='1.15';
 let scr='home';
 function menu(){if(mode!='menu'){look=save.bike;scr='ride'}$('menu').dataset.s=scr;$('stop').hidden=true;$('allStars').textContent=total()+' of '+LEVELS.length*3+' ★';mode='menu';zoom=1.4;$('menu').hidden=false;$('hud').hidden=$('end').hidden=true;hush();
  const ws=LEVELS.reduce((a,l,i)=>a+(l.w==world?starsOf(i):0),0);
@@ -533,7 +542,7 @@ const CREW=[
  {coat:'#ffcf2e',leg:'#ffb81e',hat:'#ffcf2e',vis:'#a6dcf0',skin:'#efbd98',x:'rain'},
  {coat:'#a9d8f5',leg:'#a9d8f5',hat:'#5f86d8',vis:'#ffd0dc',skin:'#f6cdb0',x:'cap'},
  {coat:'#e98a6b',leg:'#4f7fb3',hat:'#5aa552',vis:'#ffe7a3',skin:'#b97a50',x:'straw'}];
-function person(b,lx,lean,wag){const q=CREW[b.k],x=q.x,low=TYPE[b.k]=='sport'?4:0;lx+=low;
+function person(b,lx,lean,wag,gone){const q=CREW[b.k],x=q.x,low=TYPE[b.k]=='sport'?4:0;lx+=low;
  const sx=-1.5+lx*.8,sy=-49.5+low,hx=3+lx*1.05,hy=-59+low*1.3,on=(u,v)=>[-12+(sx+11)*v+u,-26+(sy+27)*v]; // on(): a point on the jacket, v from waist to collar
  if(x=='net'){limb([[-16,-20],[-30,-62]],1.6,'#d9b071');g.beginPath();g.ellipse(-33,-70,9,8,.3,0,TAU);g.fillStyle='#ffffff66';g.fill();g.strokeStyle='#2b1836';g.lineWidth=2;g.stroke()}
  const sl=(p,w,c)=>{line(p,w+2.3,'#2b1836');line(p,w,c)};
@@ -556,6 +565,7 @@ function person(b,lx,lean,wag){const q=CREW[b.k],x=q.x,low=TYPE[b.k]=='sport'?4:
  // arms: shoulder, elbow, glove
  {const ex=5+lx*.35,ey=-36+low*.3,ac=mix(q.coat,'#3a1650',.12);sl([[sx+.6,sy+3.4],[ex,ey]],3.1,ac);sl([[ex,ey],[14.6,-37]],2.4,ac);cel(oval(ex,ey,1.7,1.6),mix(q.coat,'#ffffff',.4),.9);cel(oval(15.6,-37,2.4,2.2),'#5b4466',1.2)}
  sl([[sx,sy-1],[hx-1.4,hy+5]],2.5,q.skin);
+ if(gone)return;
  // head: helmet shell, goggles and chin bar, drawn small to suit the body
  g.save();g.translate(hx,hy);g.scale(.55,.55);g.translate(-hx,-hy);
  if(x=='fin')cel(oval(hx-3,hy-12,12,7.5,-.25),'#f58a7a');
@@ -591,7 +601,7 @@ function shell(b,fx){const c=b.c,k=b.k;
 function rider(ax,ay,bx,by,ga,gb,b,lean,ghost,sag=0){const a=Math.atan2(by-ay,bx-ax);g.save();if(ghost)g.globalAlpha=.3;
  g.save();g.translate((ax+bx)/2,(ay+by)/2);g.rotate(a);g.translate(0,sag);
  const fx=ghost?{gh:1}:ride,lx=lean*5,wag=Math.sin(prev/120)*4;
- mech(b,fx);person(b,lx,lean,wag);
+ mech(b,fx);person(b,lx,lean,wag,fx.dead);
  g.restore();wheel(ax,ay,ga,b.k);wheel(bx,by,gb,b.k);g.restore()}
 
 const sagOf=r=>{const a=ang(r),h=(r.C.x-(r.A.x+r.B.x)/2)*Math.sin(a)-(r.C.y-(r.A.y+r.B.y)/2)*Math.cos(a);return Math.max(-3,Math.min(9,(31-h)*.8))};
@@ -599,9 +609,11 @@ let zoom=1;
 function draw(){backdrop(world);g.save();const cyy=mode=='menu'?.84:.6;g.translate(W*(mode=='menu'?(scr=='garage'?.3:.46):.5),Hh*cyy);g.scale(sc*zoom,sc*zoom);g.translate(-cam.x,-cam.y);ground(world);
  const gh=save.ghost[li];if(mode=='ride'&&gh){const q=gh[Math.min(gh.length-1,Math.floor(ride.t*30))];if(q)rider(q[0],q[1],q[2],q[3],q[0]/R,q[2]/R,BIKES[save.bike],0,true)}
  if(mode=='ride'&&rival&&rival.li==li){const q=rival.rec[Math.min(rival.rec.length-1,Math.floor(ride.t*30))];rider(q[0],q[1],q[2],q[3],q[0]/R,q[2]/R,BIKES[rival.bike],0,true)}
- for(const p of parts){g.globalAlpha=Math.max(0,p.l);disc(p.x,p.y,p.r,p.c)}g.globalAlpha=1;
+ if(boom){const u=(boom.t+=1/60)/.42;if(u<1){g.globalAlpha=1-u;g.fillStyle='#fff6d0';g.beginPath();for(let i=0;i<20;i++){const a=i/20*TAU,q=(i%2?14:34)*(.5+u);g.lineTo(boom.x+Math.cos(a)*q,boom.y+Math.sin(a)*q)}g.fill();g.strokeStyle='#2b1836';g.lineWidth=2.4;g.stroke();g.globalAlpha=1}else boom=null}
+ for(const p of parts){g.globalAlpha=Math.max(0,Math.min(1,p.l));disc(p.x,p.y,p.r,p.c)}g.globalAlpha=1;
  if(mode!='menu'||scr=='home'||scr=='garage')rider(ride.A.x,ride.A.y,ride.B.x,ride.B.y,ride.ga,ride.gb,ride.b,mode=='ride'?ride.le:0,false,sagOf(ride));g.restore();
  if(mode!='menu')$('bar').firstChild.style.width=Math.max(0,Math.min(100,ride.C.x/L.finish*100))+'%'}
+let boom=null;
 function puff(x,y,c,n){for(let i=0;i<n;i++)parts.push({x,y,vx:(Math.random()-.6)*160,vy:-Math.random()*150,r:2+Math.random()*4,l:.8,c})}
 function frame(now){const dt=Math.min(.05,(now-prev)/1000||0);prev=now;
  if(mode=='ride'){
@@ -611,7 +623,7 @@ function frame(now){const dt=Math.min(.05,(now-prev)/1000||0);prev=now;
   while(acc>=H){acc-=H;step(ride,inp);if(ride.zip){ride.zip=0;if(Math.random()<.12)puff(ride.A.x-10,ride.A.y+8,'#ffd35c',1)}if(ride.puff){ride.puff=0;say('Turbo!');tone(900,.3);puff(ride.A.x,ride.A.y-20,'#ffffff',16)}if(ride.saved){ride.saved=0;say('Bounce back!');tone(300,.25);puff(ride.C.x,ride.C.y,'#ffd035',16)}if(ride.ev){say(ride.ev>1?ride.ev+' flips!':'Flip!');tone(660,.2)}else if(ride.smooth){save.n.smooth++;say('Smooth!');tone(440,.12);puff(ride.A.x,ride.A.y+R,WORLD[world].lip,8)}
    if(!ride.dead&&rec.length<=ride.t*30)rec.push([ride.A.x,ride.A.y,ride.B.x,ride.B.y].map(v=>Math.round(v*10)/10));if(ride.dead||ride.done)break}
   if(ride.on&&inp.gas&&Math.random()<.4)puff(ride.A.x-8,ride.A.y+R,WORLD[world].lip,1);
-  if(ride.done)finish();else if(ride.dead){if(!deadT){save.n.crash++;store();puff(ride.C.x,ride.C.y,'#f0523d',22);say('Splat!');tone(120,.3);hush()}deadT+=dt;if(deadT>.5)start(li)}
+  if(ride.done)finish();else if(ride.dead){if(!deadT){save.n.crash++;store();const[hx,hy]=headOf(ride),q=CREW[ride.b.k];for(const[c,n,z]of[[q.hat,16,1.5],[q.vis,8,1.2],['#ffe07a',14,1.7],['#ffffff',10,1]])for(let i=0;i<n;i++){const a=Math.random()*TAU,v=(90+Math.random()*250)*z;parts.push({x:hx,y:hy,vx:Math.cos(a)*v,vy:Math.sin(a)*v-90,r:1.6+Math.random()*4.2,l:1.15,c})}boom={x:hx,y:hy,t:0};say('Pop!');tone(120,.3);hush()}deadT+=dt;if(deadT>.85)start(li)}
   else if(eg&&!save.mute){eng.frequency.setTargetAtTime(48+Math.abs(ride.sa)*.16,ac.currentTime,.04);eg.gain.setTargetAtTime(inp.gas?.07:.03,ac.currentTime,.05)}
   $('time').textContent=score(ride).toFixed(2);
   const v=(ride.A.vx+ride.B.vx)/2,k=1-Math.exp(-dt*6);zoom+=((ride.on?1.04:.97)-Math.min(.14,Math.abs(v)/5000)-zoom)*k*.35;cam.x+=(ride.C.x+60+v*.2-cam.x)*k*1.6;cam.y+=(ride.C.y-10-cam.y)*k}
