@@ -24,16 +24,14 @@ h1,h2{font-family:"Titan One",system-ui,sans-serif;font-weight:400;line-height:1
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>
-/* Landscape only. The page never turns itself: the phone does that. Held upright, a phone shows #turn instead of the game. */
-:root{--sl:max(28px,calc(env(safe-area-inset-left,0px) + 10px));--sr:max(28px,calc(env(safe-area-inset-right,0px) + 10px));--sb:max(10px,env(safe-area-inset-bottom,0px))}
-#stage{position:fixed;inset:0;overflow:hidden;transform:translate(0)}
-@media (display-mode:standalone),(display-mode:fullscreen){#stage{height:100vh;bottom:auto}}
-@media (orientation:portrait) and (pointer:fine){#stage{height:54vw;top:calc(50% - 27vw);bottom:auto}}
-#turn{display:none;position:fixed;inset:0;z-index:9;background:#2b1836;color:#fff3df;place-content:center;justify-items:center;gap:14px;text-align:center;padding:28px}
-#turn h2{font-size:28px;color:#fff}#turn p{margin:0;max-width:30ch;font-size:16px}#turn svg{width:120px;height:120px}
-@media (orientation:portrait) and (pointer:coarse){#turn{display:grid}#stage{visibility:hidden}}
+/* Always landscape. fit() sizes the stage in pixels. On an upright screen it adds .up, which draws the game sideways; when the phone has turned its own screen, nothing is rotated. */
+:root{--it:env(safe-area-inset-top,0px);--ib:env(safe-area-inset-bottom,0px);--il:env(safe-area-inset-left,0px);--ir:env(safe-area-inset-right,0px)}
+#stage{position:fixed;left:0;top:0;width:100vw;height:100vh;overflow:hidden;transform-origin:0 0;transform:translate(0);--sl:max(28px,calc(var(--il) + 10px));--sr:max(28px,calc(var(--ir) + 10px));--sb:max(10px,var(--ib))}
+#stage.up{--sl:max(28px,calc(var(--it) + 10px));--sr:max(28px,calc(var(--ib) + 10px));--sb:max(10px,var(--il))}
+#stage.up.other{--sl:max(28px,calc(var(--ib) + 10px));--sr:max(28px,calc(var(--it) + 10px));--sb:max(10px,var(--ir))}
+#vh{position:fixed;left:0;top:0;width:0;height:100vh;visibility:hidden}
 </style>
-<div id="turn" role="alert"><svg viewBox="0 0 120 120" fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="40" width="92" height="52" rx="10" fill="#17959a" stroke="#fff3df"/><path d="M36 26a36 36 0 0 1 48 0M84 26l2-13M84 26l-13 1" stroke="#f0523d"/></svg><h2>Turn your phone sideways</h2><p>Moto Race plays in landscape. If the screen does not turn, switch off Portrait Orientation Lock in Control Center.</p></div>
+<i id="vh"></i>
 <div id="stage"><canvas id="c" aria-label="Game view"></canvas>
 
 <style>
@@ -333,7 +331,7 @@ const starsOf=i=>save.best[i]?starsFor(i,save.best[i]):0,total=()=>LEVELS.reduce
 const starTxt=n=>'★'.repeat(n)+'☆'.repeat(3-n);
 
 // Raise this with every release. The home page shows it, and the installed app compares it with version.json online.
-const VERSION='1.25';
+const VERSION='1.26';
 let scr='home';
 function menu(){if(mode!='menu'){look=save.bike;scr='ride'}$('menu').dataset.s=scr;$('stop').hidden=true;$('allStars').textContent=total()+' of '+LEVELS.length*3+' ★';mode='menu';zoom=1.4;$('menu').hidden=false;$('hud').hidden=$('end').hidden=true;hush();
  const ws=LEVELS.reduce((a,l,i)=>a+(l.w==world?starsOf(i):0),0);
@@ -404,7 +402,15 @@ $('snd').onclick=()=>{save.mute=!save.mute;store();sndT();save.mute?hush():wake(
 
 g=cg;
 function size(){const d=Math.min(devicePixelRatio||1,2);W=$("stage").clientWidth;Hh=$("stage").clientHeight;cv.width=W*d;cv.height=Hh*d;cg.setTransform(d,0,0,d,0,0);sc=Math.max(.62,Math.min(1.7,Math.min(W/620,Hh/400)))}
-addEventListener('resize',size);addEventListener('orientationchange',()=>[60,300,700].forEach(t=>setTimeout(size,t)));new ResizeObserver(()=>{if($('stage').clientWidth!=W||$('stage').clientHeight!=Hh)size()}).observe($('stage'));size();
+// One rule for the screen: upright means draw sideways, sideways means draw straight. Never both.
+let was='';
+function fit(){const app=matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches||navigator.standalone,w=innerWidth,h=app?Math.max(innerHeight,$('vh').offsetHeight):innerHeight,st=$('stage'),up=h>w,touch=matchMedia('(pointer:coarse)').matches;
+ if(up&&!touch){const H=Math.round(w*.54);st.className='';st.style.cssText=`width:${w}px;height:${H}px;top:${(h-H)/2|0}px`} // narrow computer window
+ else if(up){ // if the screen turned upright mid-ride, keep the picture the way it already faced
+  if(was!='up')st.classList.toggle('other',was=='wide'&&tiltLive&&sgn<0);st.classList.add('up');st.style.cssText=`width:${h}px;height:${w}px;transform:${st.classList.contains('other')?`translateY(${h}px) rotate(-90deg)`:`translateX(${w}px) rotate(90deg)`}`}
+ else{st.className='';st.style.cssText=`width:${w}px;height:${h}px`}
+ was=up?'up':'wide';if(st.clientWidth!=W||st.clientHeight!=Hh)size()}
+addEventListener('resize',fit);addEventListener('orientationchange',()=>[50,250,600,1000].forEach(t=>setTimeout(fit,t)));addEventListener('pageshow',fit);if(window.visualViewport)visualViewport.addEventListener('resize',fit);fit();
 const rnd=i=>{const s=Math.sin(i*127.1)*43758.5;return s-Math.floor(s)};
 const poly=(p,c)=>{g.fillStyle=c;g.beginPath();p.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.fill()};
 const disc=(x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,TAU);g.fill()};
@@ -861,8 +867,6 @@ $('pbody').addEventListener('click',async e=>{const b=e.target.closest('button')
   CUST[ed.k]=await loadLook(d);if(m.img.wheel)CUST[ed.k].img.wheel=m.img.wheel;try{await idb(o=>o.put(d,ed.k));if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});shut()}catch(x){drawEditor('This works for now, but your browser would not save it for next time.')}}});
 // Android honors a landscape lock in the installed app; iPhones follow the phone's own rotation setting
 const lockWide=()=>{try{const q=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(q&&q.catch)q.catch(()=>{})}catch(e){}};lockWide();addEventListener('pointerdown',lockWide,{once:true});
-// turned upright during a race: hold everything until the phone is sideways again
-matchMedia('(orientation:portrait) and (pointer:coarse)').addEventListener('change',e=>{if(e.matches&&mode=='ride')$('pause').click()});
 $('ver').textContent='Version '+VERSION;
 async function checkUpdate(){if(window.claude||!location.protocol.startsWith('http'))return;try{const v=(await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json()).version;if(typeof v=='string'&&v!=VERSION){$('upd').textContent='Update to '+v.slice(0,12);$('upd').hidden=false}}catch(e){}}
 $('upd').onclick=()=>location.reload();checkUpdate();
