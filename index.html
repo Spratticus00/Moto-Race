@@ -24,7 +24,9 @@ h1,h2{font-family:"Titan One",system-ui,sans-serif;font-weight:400;line-height:1
 </style></head><body>
 <style>
 #stage{position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;overflow:hidden}
-@media (orientation:portrait){#stage{width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}}
+@media (orientation:portrait){#stage{width:100vh;width:100dvh;height:100vw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}#stage.flip{transform:translateY(100vh) translateY(calc(100dvh - 100vh)) rotate(-90deg)}}
+#turn{display:none}@media (orientation:portrait) and (pointer:coarse){#turn:not([hidden]){display:flex}}
+#turn{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:3;width:min(92%,470px);align-items:center;gap:10px;background:var(--ink);color:#fff;border-radius:16px;padding:8px 8px 8px 16px;font-size:14px;line-height:1.3}#turn button{background:var(--paper);border-radius:11px;padding:0 14px}
 </style>
 <div id="stage"><canvas id="c" aria-label="Game view"></canvas>
 
@@ -108,9 +110,11 @@ h1,h2{font-family:"Titan One",system-ui,sans-serif;font-weight:400;line-height:1
 #panel .sheet:has(.ed){max-width:700px;padding:8px 12px}#panel .sheet:has(.ed) h2{font-size:20px;margin:0 0 4px}#edC{max-height:200px;object-fit:contain}#edM{min-height:20px;font-size:13px!important;line-height:1.25;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .ed .bits{margin:0 0 5px}.ed .bits button,.ed label.f{padding:0 10px}.ed label.f{display:inline-flex;align-items:center;min-height:44px;border-radius:12px;background:#f3dfc0;padding:0 12px;font:900 14px Nunito,sans-serif;cursor:pointer}.ed label.f.on{background:#bfe5d3}.ed label.f:focus-within{outline:3px solid var(--ink)}.ed input[type=file]{position:absolute;width:1px;height:1px;min-height:0;opacity:0;padding:0;border:0}
 .slots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px 0 5px}.slots button,.slots label.f{padding:0 4px!important;font-size:13px!important;justify-content:center;text-align:center;line-height:1.1}.slots .on{background:#bfe5d3!important}.slots [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--hot)}
-.wheels{display:flex;gap:5px;margin-bottom:5px}.wheels button,.wheels label.f{flex:1 1 0;padding:0 3px!important;font-size:13px!important;justify-content:center;display:flex;align-items:center}.wheels canvas{position:static;width:38px;height:38px}.wheels [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--hot)}.ed .go2{background:var(--hot)!important;color:#fff;width:100%;justify-content:center;margin-top:6px;font-size:16px!important}.slots .none{opacity:.55}
+.wheels{display:flex;gap:5px;margin-bottom:5px}.wheels button,.wheels label.f{flex:1 1 0;padding:0 3px!important;font-size:13px!important;justify-content:center;display:flex;align-items:center}.wheels canvas{position:static;width:38px;height:38px}.wheels [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--hot)}.ed .tight{flex-wrap:nowrap;gap:5px}.ed .tight button{padding:0 7px;font-size:13px;flex:1 1 auto;white-space:nowrap}
+.ed .go2{background:var(--hot)!important;color:#fff;width:100%;justify-content:center;margin-top:6px;font-size:16px!important}.slots .none{opacity:.55}
 #mini{position:static;display:block;width:100%;height:70px;background:#fff;border-radius:12px}
 </style>
+<div id="turn" hidden><span>Turn off your phone's rotation lock and hold it sideways. Then pop-ups and photo pickers turn with the game.</span><button id="turnOk">OK</button></div>
 <div id="panel" hidden><div class="sheet" id="pbody"></div></div>
 <div id="hud" hidden>
 <div id="top"><span id="time">0.00</span><div id="bar"><i></i></div><button id="retry" class="ic" aria-label="Retry"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 3v5h-5"/></svg></button><button id="pause" class="ic" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
@@ -326,7 +330,7 @@ const starsOf=i=>save.best[i]?starsFor(i,save.best[i]):0,total=()=>LEVELS.reduce
 const starTxt=n=>'★'.repeat(n)+'☆'.repeat(3-n);
 
 // Raise this with every release. The home page shows it, and the installed app compares it with version.json online.
-const VERSION='1.22';
+const VERSION='1.23';
 let scr='home';
 function menu(){if(mode!='menu'){look=save.bike;scr='ride'}$('menu').dataset.s=scr;$('stop').hidden=true;$('allStars').textContent=total()+' of '+LEVELS.length*3+' ★';mode='menu';zoom=1.4;$('menu').hidden=false;$('hud').hidden=$('end').hidden=true;hush();
  const ws=LEVELS.reduce((a,l,i)=>a+(l.w==world?starsOf(i):0),0);
@@ -372,7 +376,7 @@ Promise.resolve(window.claude&&claude.use?claude.use('permissions'):null).then(p
 addEventListener('devicemotion',e=>{const a=e.accelerationIncludingGravity;if(!save.tilt||!a||a.x==null)return;
  if(!tiltLive){tiltLive=true;$('hud').classList.add('tilt');tiltUI('Tilt is on. Roll the phone like a steering wheel to lean.')}
  const run=mode=='ride'&&going,flat=Math.hypot(a.x,a.y),now=performance.now();
- if(!run&&Math.abs(a.x)>1.5)sgn=Math.sign(a.x);
+ if(!run&&Math.abs(a.x)>1.5&&Math.sign(a.x)!=sgn){sgn=Math.sign(a.x);$('stage').classList.toggle('flip',sgn<0)}
  if(flat>2.5){const t=Math.atan2(a.y*sgn,a.x*sgn);raw=run?raw+Math.atan2(Math.sin(t-raw),Math.cos(t-raw)):t} // keeps counting past upside down
  const t=raw-(save.zero||0);if(!run&&Math.abs(t-roll)>3)roll=t;
  roll+=(t-roll)*(1-Math.exp(-Math.min(100,now-seen)/22));seen=now;
@@ -744,7 +748,7 @@ const oneWheel=im=>{const D=data(im,im.width,im.height);return findWheel(D,0,D.w
 function kindOf(name,im){const b=name.replace(/\.\w+$/,''),last=b.split(/[_\-\s.]+/).pop(),D=data(im,im.width,im.height),B=bounds(D),asp=B.w/B.h,n=(SLOT.find(q=>q[2].test(last))||SLOT.find(q=>q[2].test(b))||[])[0];if(n)return n=='suit'&&asp>1.15?'full':n;
  const w=D.width,h=D.height,d=D.data,cx=(B.l+B.r)/2,cy=(B.t+B.b)/2,rr=(B.w+B.h)/4;let round=0;for(let t=0;t<360;t+=6){const c=Math.cos(t/57.3),v=Math.sin(t/57.3),A=q=>{const x=Math.round(cx+c*q),y=Math.round(cy+v*q);return x<0||y<0||x>=w||y>=h?0:d[(y*w+x)*4+3]};if(A(rr*.93)>90&&A(rr*1.07)<90)round++}
  const ring=q=>{let v=[0,0,0,0],n=0;for(let t=0;t<360;t+=5){const o=(Math.round(cy+Math.sin(t/57.3)*q)*w+Math.round(cx+Math.cos(t/57.3)*q))*4;for(let j=0;j<4;j++)v[j]+=d[o+j]||0;n++}return v.map(z=>z/n)};
- if(asp>.9&&asp<1.11&&round>53){const a=ring(rr*.86);let far=0;for(const q of[.3,.45,.6])far=Math.max(far,ring(rr*q).reduce((e,v,j)=>e+Math.abs(v-a[j]),0));return far>70?'wheel':'head'}
+ if(asp>.87&&asp<1.15&&round>48){const a=ring(rr*.86);let far=0;for(const q of[.3,.45,.6])far=Math.max(far,ring(rr*q).reduce((e,v,j)=>e+Math.abs(v-a[j]),0));if(far>70)return'wheel';const lum=(a[0]+a[1]+a[2])/3;return lum<95&&cleanWheel(im,{x:cx,y:cy,r:rr}).f<.12?'wheel':'head'}
  if(wheelsIn(im))return'full';
  const side=x0=>{let n=0;for(let y=0;y<h;y++){let m=0;for(let x=x0;x<x0+Math.max(2,w*.03);x++)m=Math.max(m,d[(y*w+Math.min(w-1,x|0))*4+3]);if(m>12)n++}return n/B.h},L=side(0),Q=side(w-Math.max(2,w*.03)),wl=oneWheel(im);
  if(wl||Math.max(L,Q)>.3){if(L>.3&&L>Q)return'front';if(Q>.3&&Q>L)return'rear';if(wl)return wl.x>w/2?'front':'rear'}
@@ -798,11 +802,11 @@ let ed=null;
 function openEditor(k){const c=CUST[k];ed={k,sel:'full',page:0,m:c?{...c,img:{...c.img},dim:{...c.dim},raw:{},at:JSON.parse(JSON.stringify(c.at)),hit:{...c.hit}}:{at:{},dim:{},raw:{},size:1,wy:0,wh:'game',name:'',img:{},hit:null}};ed.sel=names.find(n=>ed.m.img[n]&&n!='wheel')||'full';drawEditor()}
 function drawEditor(msg=''){const m=ed.m,any=names.some(n=>m.img[n]),pages=Math.max(1,Math.ceil(WHEELS.length/4));ed.page=lim(ed.page,0,pages-1);const S=q=>`<button data-s="${q[0]}" class="on" aria-pressed="${ed.sel==q[0]}">✓ ${q[1]}</button>`;show(`<h2>Bike editor</h2><div class="ed"><div><canvas id="edC" width="600" height="400" aria-label="Preview. Drag to move the selected part."></canvas><p id="edM" role="status">${msg||(any?'Drag to move the selected part. The circle is the head hit box.':'Tap Add pictures and choose everything for this bike at once.')}</p><div class="bits"><button class="go" data-e="save">Save</button><button data-e="orig">Use original</button><button data-e="close">Cancel</button></div></div><div>
  <input id="edN" maxlength="18" placeholder="Name (${BIKES[ed.k].n})" aria-label="Bike name" value="${esc(m.name||'')}">
- <label class="f go2">+ Add pictures<input type="file" id="f_all" data-f="all" multiple accept="image/png,image/jpeg,image/webp"></label><div class="slots">${SLOT.slice(0,5).map(q=>m.img[q[0]]?S(q):`<button data-to="${q[0]}" class="none">${q[1]}</button>`).join('')}${m.hit?S(['hit','Hit box']):'<button disabled>Hit box</button>'}</div>
- <div class="wheels" role="group" aria-label="Wheels">${pages>1?'<button data-e="more" aria-label="More wheels">▶</button>':''}<button data-w="game" aria-pressed="${m.wh=='game'}">Game</button>${WHEELS.slice(ed.page*4,ed.page*4+4).map((w,i)=>`<button data-w="${ed.page*4+i}" aria-label="Saved wheel ${ed.page*4+i+1}" aria-pressed="${m.wh=='pic'&&m.img.wheel==w}"><canvas width="72" height="72"></canvas></button>`).join('')}</div>
- <div class="bits"><button data-e="small" aria-label="Smaller">−</button><button data-e="big" aria-label="Bigger">+</button><button data-e="drop">Remove</button></div></div></div>`);
+ <label class="f go2">+ Add pictures<input type="file" id="f_all" data-f="all" multiple accept="image/png,image/jpeg,image/webp"></label><div class="slots"${ed.mark?" hidden":""}>${SLOT.slice(0,5).map(q=>m.img[q[0]]?S(q):`<button data-to="${q[0]}" class="none">${q[1]}</button>`).join('')}${m.hit?S(['hit','Hit box']):'<button disabled>Hit box</button>'}</div>${ed.mark?`<div class="bits">${['Back ring','Front ring'].map((t,i)=>`<button data-s="m${i}" aria-pressed="${ed.sel=='m'+i}">${t}</button>`).join('')}</div>`:''}
+ <div class="wheels" role="group" aria-label="Wheels">${pages>1?'<button data-e="more" aria-label="More wheels">▶</button>':''}${/^(head|suit|front|rear|full)$/.test(ed.sel)&&m.raw[ed.sel]?'<button data-e="iswheel">It\'s a wheel</button>':''}<button data-w="game" aria-pressed="${m.wh=='game'}">Game</button>${WHEELS.slice(ed.page*4,ed.page*4+4).map((w,i)=>`<button data-w="${ed.page*4+i}" aria-label="Saved wheel ${ed.page*4+i+1}" aria-pressed="${m.wh=='pic'&&m.img.wheel==w}"><canvas width="72" height="72"></canvas></button>`).join('')}</div>
+ <div class="bits tight"><button data-e="small" aria-label="Smaller">−</button><button data-e="big" aria-label="Bigger">+</button><button data-e="drop">Remove</button>${m.img.full||halves(m)?`<button data-e="mark">${ed.mark?'Use rings':'Mark wheels'}</button>`:''}${ed.mark?'<button data-e="unmark">Cancel</button>':''}</div></div></div>`);
  document.querySelectorAll('.wheels canvas').forEach((c,i)=>{const w=WHEELS[ed.page*4+i],z=70/Math.max(w.width,w.height);c.getContext('2d').drawImage(w,36-w.width*z/2,36-w.height*z/2,w.width*z,w.height*z)});
- const c=$('edC'),at=e=>[e.offsetX*600/c.clientWidth/ED,e.offsetY*400/c.clientHeight/ED],P=()=>ed.sel=='hit'?m.hit:m.at[ed.sel];
+ const c=$('edC'),at=e=>[e.offsetX*600/c.clientWidth/ED,e.offsetY*400/c.clientHeight/ED],P=()=>ed.sel=='hit'?m.hit:ed.mark&&/^m[01]$/.test(ed.sel)?ed.mark[+ed.sel[1]]:m.at[ed.sel];
  c.onpointerdown=e=>{const p=P();if(!p)return;try{c.setPointerCapture(e.pointerId)}catch(x){}const q=at(e);ed.off=[p.x-q[0],p.y-q[1]]};
  c.onpointermove=e=>{const p=P();if(!ed.off||!p)return;const q=at(e),X=p.x,Y=p.y;p.x=q[0]+ed.off[0];p.y=q[1]+ed.off[1];if(m.hit&&(ed.sel=='head'||ed.sel=='full'&&(!m.img.head||m.dup))){m.hit.x+=p.x-X;m.hit.y+=p.y-Y}};c.onpointerup=c.onpointercancel=()=>ed.off=null;
  $('edN').oninput=e=>m.name=e.target.value;cancelAnimationFrame(ed.raf);const tick=t=>{const c=$('edC');if(!c||$('panel').hidden)return;paintEditor(c.getContext('2d'),t);ed.raf=requestAnimationFrame(tick)};ed.raf=requestAnimationFrame(tick)}
@@ -811,13 +815,22 @@ function paintEditor(x,t){const m=ed.m;x.setTransform(1,0,0,1,0,0);x.fillStyle='
  const im=m.wh=='pic'&&m.img.wheel,q=R*(im?m.size:1);if(m.wh!='art')for(const X of[-31,31]){x.save();x.translate(X,im?m.wy||0:0);x.rotate(t/500);if(im){const s=2*q/Math.max(im.width,im.height);x.drawImage(im,-im.width*s/2,-im.height*s/2,im.width*s,im.height*s)}else{x.strokeStyle='#4a3660';x.lineWidth=4.4;x.beginPath();x.arc(0,0,q-2.2,0,TAU);x.moveTo(-q+4,0);x.lineTo(q-4,0);x.stroke()}x.restore()}
  if(halves(m)){if(m.img.full){x.globalAlpha=ed.sel=='full'?.7:.16;part(x,m,'full');x.globalAlpha=1}part(x,m,'rear');part(x,m,'front')}else part(x,m,'full');if(halves(m)||!m.dup){part(x,m,'suit');part(x,m,'head')}
  const p=m.at[ed.sel],d=m.dim[ed.sel];if(p&&d&&m.img[ed.sel]){x.strokeStyle='#f0523d';x.lineWidth=.7;x.setLineDash([2.4,1.8]);x.strokeRect(p.x-d[0]*p.z/2,p.y-d[1]*p.z/2,d[0]*p.z,d[1]*p.z);x.setLineDash([])}
- if(m.hit)for(const[w,c]of[[2.2,'#ffffffcc'],[1,ed.sel=='hit'?'#f0523d':'#0d8f8a']]){x.strokeStyle=c;x.lineWidth=w;x.beginPath();x.arc(m.hit.x,m.hit.y,m.hit.r,0,TAU);x.stroke()}
+ if(ed.mark)ed.mark.forEach((k,i)=>{for(const[w,c]of[[2.6,'#fff'],[1.3,i?'#f0523d':'#0d8f8a']]){x.strokeStyle=c;x.lineWidth=w;x.beginPath();x.arc(k.x,k.y,k.r,0,TAU);x.stroke()}});
+ if(m.hit&&!ed.mark)for(const[w,c]of[[2.2,'#ffffffcc'],[1,ed.sel=='hit'?'#f0523d':'#0d8f8a']]){x.strokeStyle=c;x.lineWidth=w;x.beginPath();x.arc(m.hit.x,m.hit.y,m.hit.r,0,TAU);x.stroke()}
  for(const X of[-31,31])for(const[w,c]of[[2,'#fff'],[.9,X<0?'#0d8f8a':'#f0523d']]){x.strokeStyle=c;x.lineWidth=w;x.beginPath();x.moveTo(X-4.5,0);x.lineTo(X+4.5,0);x.moveTo(X,-4.5);x.lineTo(X,4.5);x.stroke()}}
-async function addPics(list,slot){const m=ed.m,bad=[],put=[],say=[];drawEditor('Working out your pictures…');await new Promise(q=>setTimeout(q,50));
- for(const f of list)try{const c=await readPic(f);let n=slot=='all'?kindOf(f.name,c):slot;if(slot=='all'&&put.includes(n)){const o=n=='rear'?'front':n=='front'?'rear':null;if(!o||put.includes(o)){bad.push(f.name);continue}n=o}
+async function addPics(list,slot){let extra=0;const m=ed.m,bad=[],put=[],say=[];drawEditor('Working out your pictures…');await new Promise(q=>setTimeout(q,50));
+ for(const f of list)try{const c=await readPic(f);let n=slot=='all'?kindOf(f.name,c):slot;if(n=='wheel'&&put.includes('wheel')){addWheel(await readPic(f,true));extra++;continue}if(slot=='all'&&put.includes(n)){const o=n=='rear'?'front':n=='front'?'rear':null;if(!o||put.includes(o)){bad.push(f.name);continue}n=o}
   if(n=='wheel'){m.img.wheel=addWheel(await readPic(f,true));m.wh='pic';m.own=1;put.push(n);continue}m.img[n]=m.raw[n]=c;m.dim[n]=c.full;put.push(n);ed.sel=n}catch(x){bad.push(f.name)}
  try{arrange(m,put,say)}catch(x){say.push('Placed roughly. Drag the parts where they belong.')}
- const L=put.map(n=>SLOT.find(q=>q[0]==n)[1].toLowerCase());drawEditor((bad.length?'Not used: '+bad.map(esc).join(', ')+'. ':'')+(L.length?'Found: '+[...new Set(L)].join(', ')+'. ':'')+say.join(' '))}
+ if(extra)say.push(extra+' more wheel'+(extra>1?'s':'')+' saved as presets.');const L=put.map(n=>SLOT.find(q=>q[0]==n)[1].toLowerCase());drawEditor((bad.length?'Not used: '+bad.map(esc).join(', ')+'. ':'')+(L.length?'Found: '+[...new Set(L)].join(', ')+'. ':'')+say.join(' '))}
+function liftAll(m,jobs,say){const C=jobs.map(([n,w])=>cleanWheel(m.raw[n],w)),i=C.length>1&&C[1].f<C[0].f?1:0,best=C[i];
+ if(best.f>=.4){m.wh='art';say.push('The painted wheels could not be separated. Try Mark wheels, or pick a wheel.');return}
+ for(const[n]of jobs)m.img[n]=m.raw[n];jobs.forEach(([n,w],j)=>{m.img[n]=liftWheel(m.img[n],w,best,j==i)});const[n,w]=jobs[i],rr=w.r*m.dim[n][0]/m.raw[n].width*m.at[n].z;m.size=rr/R;m.wy=R-rr;const p=addWheel(best.im);if(!m.own)m.img.wheel=p;m.wh='pic';say.push('Wheels found, saved and set to spin.')}
+// rings the player placed by hand over painted wheels
+function useMarks(m,say){const two=halves(m),src=i=>two?(i?(m.img.front?'front':'rear'):(m.img.rear?'rear':'front')):'full';for(const n of new Set([src(0),src(1)]))if(!m.raw[n]){m.raw[n]=asCanvas(m.img[n]);m.raw[n].full=m.dim[n]}
+ const J=ed.mark.map((c,i)=>{const n=src(i),p=m.at[n],k=m.dim[n][0]/m.raw[n].width,a=-(p.a||0),u=c.x-p.x,v=c.y-p.y;return[n,{x:(u*Math.cos(a)-v*Math.sin(a))/p.z/k+m.raw[n].width/2,y:(u*Math.sin(a)+v*Math.cos(a))/p.z/k+m.raw[n].height/2,r:c.r/p.z/k}]});
+ if(!two){m.at.full=placeFull(m.raw.full,m.dim.full,[J[0][1],J[1][1]]);if(['suit','head'].some(n=>m.img[n]))matchParts(m)}else J.forEach(([n,w],i)=>{const p=m.at[n],k=m.dim[n][0]/m.raw[n].width;p.x=(i?31:-31)-(w.x-m.raw[n].width/2)*k*p.z;p.y=R-w.r*k*p.z-(w.y-m.raw[n].height/2)*k*p.z});
+ liftAll(m,J,say);m.hit=findHead(m)}
 // put everything together from whatever is there
 function arrange(m,put,say){const src=n=>m.raw[n]||m.img[n],pair=m.img.full&&put.some(n=>n!='wheel')?wheelsIn(src('full')):null;
  if(put.includes('full'))m.at.full=placeFull(src('full'),m.dim.full,pair);
@@ -825,8 +838,7 @@ function arrange(m,put,say){const src=n=>m.raw[n]||m.img[n],pair=m.img.full&&put
  if(m.img.full&&['rear','front','suit','head'].some(n=>m.img[n])&&(!kept||put.includes('full'))){if(matchParts(m))say.push('Lined up with the full bike.')}else if(parts.length&&kept)say.push('Used your saved layout.');
  // wheels painted into the pictures: lift them out so they can spin behind the frame
  const jobs=[];if(halves(m)){for(const n of['rear','front'])if(m.raw[n]){const w=oneWheel(m.raw[n]);if(w)jobs.push([n,w])}}else if(m.raw.full){const W=pair||wheelsIn(m.raw.full);if(W)jobs.push(['full',W[0]],['full',W[1]])}
- if(jobs.length){const C=jobs.map(([n,w])=>cleanWheel(m.raw[n],w)),i=C.length>1&&C[1].f<C[0].f?1:0,best=C[i];
-  if(best.f<.4){for(const[n]of jobs)m.img[n]=m.raw[n];jobs.forEach(([n,w],j)=>{m.img[n]=liftWheel(m.img[n],w,best,j==i)});const[n,w]=jobs[i],rr=w.r*m.dim[n][0]/m.raw[n].width*m.at[n].z;m.size=rr/R;m.wy=R-rr;const p=addWheel(best.im);if(!m.own)m.img.wheel=p;m.wh='pic';say.push('Wheels found, saved and set to spin.')}else{m.wh='art';say.push('The painted wheels could not be separated, so they will not spin.')}}
+ if(jobs.length)liftAll(m,jobs,say);
  else if(put.some(n=>n!='wheel')){if(m.img.wheel)m.wh='pic';m.size=1;m.wy=0}
  if(put.some(n=>n!='wheel'))m.hit=findHead(m)}
 $('pbody').addEventListener('change',e=>{const n=e.target.dataset.f;if(n&&ed&&e.target.files&&e.target.files.length)addPics([...e.target.files],n)});
@@ -834,13 +846,19 @@ $('pbody').addEventListener('click',async e=>{const b=e.target.closest('button')
  if(b.dataset.to){const n=ed.sel,t=b.dataset.to;if(!m.raw[n])return drawEditor('That part is not here yet. Add it with Add pictures.');m.img[t]=m.raw[t]=m.raw[n];m.dim[t]=m.dim[n];delete m.img[n];delete m.raw[n];delete m.dim[n];delete m.at[n];if(n=='full')m.dup=false;ed.sel=t;const say=[];try{arrange(m,[t],say)}catch(x){}return drawEditor('Changed to '+SLOT.find(q=>q[0]==t)[1].toLowerCase()+'. '+say.join(' '))}
  if(w!=null){if(w=='game')m.wh='game';else{m.img.wheel=WHEELS[+w];m.wh='pic';m.own=1;ed.sel='wheel'}return drawEditor(w=='game'?'':'Wheel set. Use − and + to size it, or Remove to delete this preset.')}if(!a)return;
  if(a=='more'){ed.page=(ed.page+1)%Math.max(1,Math.ceil(WHEELS.length/4));return drawEditor()}
- if(a=='small'||a=='big'){const k=a=='big'?1.03:1/1.03;if(ed.sel=='wheel'){m.size=lim(m.size*k,.5,1.8);m.wy=R-R*m.size}else if(ed.sel=='hit'){if(m.hit)m.hit.r=lim(m.hit.r*k,5,18)}else if(m.at[ed.sel])m.at[ed.sel].z*=k;return}
+ if(a=='mark'){if(!ed.mark){for(const n of['full','rear','front'])if(m.raw[n])m.img[n]=m.raw[n];ed.was=m.wh;m.wh='art';ed.mark=[-31,31].map(x=>({x,y:m.wy||0,r:R*(m.size||1)}));ed.sel='m0';return drawEditor('Drag each ring onto its painted wheel and size it with − and +, then tap Use rings.')}const say=[];try{useMarks(m,say)}catch(x){say.push('That did not work. Check that both rings sit on the wheels.')}ed.mark=null;ed.sel=m.img.full?'full':'front';return drawEditor(say.join(' '))}
+ if(a=='unmark'){ed.mark=null;m.wh=ed.was;ed.sel=m.img.full?'full':'front';return drawEditor('')}
+ if(a=='iswheel'){const n=ed.sel,c=m.raw[n],B=bounds(data(c,c.width,c.height)),o=document.createElement('canvas');o.width=B.w;o.height=B.h;o.getContext('2d').drawImage(c,B.l,B.t,B.w,B.h,0,0,B.w,B.h);delete m.img[n];delete m.raw[n];delete m.dim[n];delete m.at[n];if(n=='full')m.dup=false;m.img.wheel=addWheel(o);m.wh='pic';m.own=1;const left=names.find(q=>m.img[q]&&q!='wheel');m.hit=left?findHead(m):null;ed.sel=left||'full';return drawEditor('Changed to a wheel and saved as a preset.')}
+ if(a=='small'||a=='big'){const k=a=='big'?1.03:1/1.03;if(ed.mark&&/^m/.test(ed.sel)){const q=ed.mark[+ed.sel[1]];q.r=lim(q.r*k,6,34);return}if(ed.sel=='wheel'){m.size=lim(m.size*k,.5,1.8);m.wy=R-R*m.size}else if(ed.sel=='hit'){if(m.hit)m.hit.r=lim(m.hit.r*k,5,18)}else if(m.at[ed.sel])m.at[ed.sel].z*=k;return}
  if(a=='drop'){const n=ed.sel;if(n=='hit')return drawEditor('Every bike needs a head hit box. Drag it to move it.');if(n=='wheel'){WHEELS=WHEELS.filter(q=>q!=m.img.wheel);keepWheels();delete m.img.wheel;m.wh='game';m.own=0}else{delete m.img[n];delete m.raw[n];delete m.dim[n];delete m.at[n];if(n=='full')m.dup=false;m.hit=names.some(q=>m.img[q]&&q!='wheel')?findHead(m):null}ed.sel=names.find(q=>m.img[q]&&q!='wheel')||'full';return drawEditor()}
  if(a=='orig'){try{await idb(o=>o.delete(ed.k))}catch(x){}delete CUST[ed.k];return shut()}if(a=='close')return shut();
  if(a=='save'){if(!m.img.full&&!halves(m))return drawEditor('Add a full bike picture, or a front and rear, first.');
   const d={at:m.at,dim:m.dim,size:m.size,wy:m.wy,wh:m.wh,dup:m.dup,hit:m.hit,own:m.own,name:(m.name||'').trim()};for(const n of names)if(m.img[n])d[n]=asCanvas(m.img[n]).toDataURL('image/png');
   save.layout=save.layout||{};for(const n in START)if(m.img[n]&&m.at[n])save.layout[n]={...m.at[n],w:m.dim[n][0],h:m.dim[n][1]};store();
   CUST[ed.k]=await loadLook(d);if(m.img.wheel)CUST[ed.k].img.wheel=m.img.wheel;try{await idb(o=>o.put(d,ed.k));if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});shut()}catch(x){drawEditor('This works for now, but your browser would not save it for next time.')}}});
+// Android honors a landscape lock in the installed app; iPhones follow the phone's own rotation setting
+const lockWide=()=>{try{const q=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(q&&q.catch)q.catch(()=>{})}catch(e){}};lockWide();addEventListener('pointerdown',lockWide,{once:true});
+$('turn').hidden=!!save.turned;$('turnOk').onclick=()=>{save.turned=1;store();$('turn').hidden=true};
 $('ver').textContent='Version '+VERSION;
 async function checkUpdate(){if(window.claude||!location.protocol.startsWith('http'))return;try{const v=(await(await fetch('version.json?t='+Date.now(),{cache:'no-store'})).json()).version;if(typeof v=='string'&&v!=VERSION){$('upd').textContent='Update to '+v.slice(0,12);$('upd').hidden=false}}catch(e){}}
 $('upd').onclick=()=>location.reload();checkUpdate();
